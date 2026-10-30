@@ -290,9 +290,16 @@ exports.paymentSuccess = async (req, res) => {
       }
     } catch (e) { console.warn("Auto-upgrade failed:", e?.message); }
 
-    // Nếu cấu hình FRONTEND_URL là một URL thực, cho phép redirect tới đó
-    const frontendUrl = process.env.FRONTEND_URL
-      ? `${process.env.FRONTEND_URL}/payment/success?order_code=${order_code}`
+    // Kiểm tra nếu FRONTEND_URL là 1 URL hợp lệ duy nhất (không chứa dấu phẩy phân tách nhiều origin, không phải localhost)
+    const rawFrontend = (process.env.FRONTEND_REDIRECT_URL || process.env.FRONTEND_URL || "").trim();
+    const isSingleValidUrl =
+      rawFrontend &&
+      !rawFrontend.includes(",") &&
+      !rawFrontend.includes("localhost") &&
+      (rawFrontend.startsWith("http://") || rawFrontend.startsWith("https://"));
+
+    const frontendUrl = isSingleValidUrl
+      ? `${rawFrontend.replace(/\/$/, "")}/payment/success?order_code=${order_code}`
       : null;
 
     if (frontendUrl) {
@@ -366,8 +373,16 @@ exports.paymentCancel = async (req, res) => {
       }
     } catch (e) { console.warn("Auto-cancel failed:", e?.message); }
 
-    const frontendUrl = process.env.FRONTEND_URL
-      ? `${process.env.FRONTEND_URL}/payment/cancel?order_code=${order_code}`
+    // Kiểm tra nếu FRONTEND_URL là 1 URL hợp lệ duy nhất (không chứa dấu phẩy phân tách nhiều origin, không phải localhost)
+    const rawFrontend = (process.env.FRONTEND_REDIRECT_URL || process.env.FRONTEND_URL || "").trim();
+    const isSingleValidUrl =
+      rawFrontend &&
+      !rawFrontend.includes(",") &&
+      !rawFrontend.includes("localhost") &&
+      (rawFrontend.startsWith("http://") || rawFrontend.startsWith("https://"));
+
+    const frontendUrl = isSingleValidUrl
+      ? `${rawFrontend.replace(/\/$/, "")}/payment/cancel?order_code=${order_code}`
       : null;
 
     if (frontendUrl) {

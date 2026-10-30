@@ -20,11 +20,17 @@ function getClient() {
   return new GoogleGenerativeAI(apiKey);
 }
 
+const REQUEST_TIMEOUT_MS = 25000;
+
+// Danh sách model thử lần lượt (model cấu hình trước, sau đó các model dự phòng)
+function getModelCandidates() {
+  const list = [process.env.GEMINI_MODEL, "gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.1-flash-lite"]
+    .filter(Boolean);
+  return Array.from(new Set(list));
+}
+
 async function extractIngredientsFromImage({ imageBuffer, mimeType, imageUrl }) {
   const client = getClient();
-  // Dùng model đa phương thức mới (ưu tiên 1.5/2.0 vision nếu khả dụng)
-  const modelName = process.env.GEMINI_MODEL || "gemini-1.5-flash";
-  const model = client.getGenerativeModel({ model: modelName, systemInstruction: systemPrompt });
 
   const parts = [];
   if (imageUrl) {
@@ -44,8 +50,28 @@ async function extractIngredientsFromImage({ imageBuffer, mimeType, imageUrl }) 
     throw new Error("No image provided");
   }
 
-  const result = await model.generateContent([{ text: "Hãy trích xuất danh sách nguyên liệu" }, ...parts]);
-  const text = result.response.text();
+  let text;
+  let lastErr;
+  for (const modelName of getModelCandidates()) {
+    try {
+      const model = client.getGenerativeModel(
+        { model: modelName, systemInstruction: systemPrompt },
+        { timeout: REQUEST_TIMEOUT_MS }
+      );
+      const result = await Promise.race([
+        model.generateContent([{ text: "Hãy trích xuất danh sách nguyên liệu" }, ...parts]),
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new Error(`Gemini timeout (${modelName})`)), REQUEST_TIMEOUT_MS + 2000)
+        ),
+      ]);
+      text = result.response.text();
+      break;
+    } catch (e) {
+      lastErr = e;
+      console.warn(`[gemini] model ${modelName} failed:`, String(e.message).slice(0, 200));
+    }
+  }
+  if (text === undefined) throw lastErr || new Error("Gemini request failed");
   // Cố gắng bóc JSON nếu model trả kèm mô tả/markdown
   const jsonStr = (() => {
     const m = text.match(/\{[\s\S]*\}/);
