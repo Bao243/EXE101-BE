@@ -144,7 +144,7 @@ exports.createPaymentLink = async (req, res) => {
       items: [{ name: description, quantity: 1, price: finalAmount }],
       returnUrl: `${process.env.BACKEND_BASE_URL}/api/payment/success?order_code=${order_code}`,
       cancelUrl: `${process.env.BACKEND_BASE_URL}/api/payment/cancel?order_code=${order_code}`,
-      expiredAt: Math.floor(Date.now() / 1000) + 15 * 60, // Báo cho PayOS huỷ mã sau 15 phút (tính bằng giây)
+      expiredAt: Math.floor(Date.now() / 1000) + 24 * 60 * 60, // Báo cho PayOS huỷ mã sau 24 giờ (tính bằng giây)
     };
     const paymentLinkResponse = await payOS.paymentRequests.create(paymentDataForPayOS);
     const paymentData = {
@@ -156,7 +156,7 @@ exports.createPaymentLink = async (req, res) => {
       status: "pending",
       checkout_url: paymentLinkResponse.checkoutUrl,
       qr_code: paymentLinkResponse.qrCode,
-      expiredAt: new Date(Date.now() + 15 * 60 * 1000),
+      expiredAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
     };
     const payment = await new Payment(paymentData).save();
     return res.status(201).json({
